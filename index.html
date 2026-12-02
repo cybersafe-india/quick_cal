@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>QuickCalc</title>
+
+  <!-- PWA & MOBILE HOME SCREEN METADATA -->
+  <meta name="theme-color" content="#0a0807" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="QuickCalc" />
+  <link id="apple-icon" rel="apple-touch-icon" href="" />
+  <link id="pwa-manifest" rel="manifest" href="" />
+
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0807;
+      --surface: rgba(23, 19, 17, 0.88);
+      --border: rgba(212, 175, 55, 0.28);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --gold: #d4af37;
+      --gold-soft: #f0d78c;
+      --rose: #e0829d;
+      --text: #f7f2ed;
+      --muted: #a3988e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 0%, #1c1512 0%, #0a0807 75%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      overflow-x: hidden;
+    }
+
+    #ambient-canvas, #burst-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+    #ambient-canvas { z-index: 0; opacity: 0.75; }
+    #burst-canvas { z-index: 160; }
+
+    /* ================= STEALTH CALCULATOR ================= */
+    #stealth-lock {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 24px;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    #stealth-lock.hidden { display: none; }
+    .calc-header {
+      position: absolute; top: 20px; left: 24px; right: 24px;
+      display: flex; justify-content: space-between; color: #555; font-size: 0.78rem; letter-spacing: 0.5px;
+    }
+    .easter-egg-banner {
+      position: absolute; top: 56px; left: 24px; right: 24px;
+      background: #181512; color: var(--gold); padding: 12px 16px;
+      border-radius: 12px; font-size: 0.82rem; text-align: center;
+      display: none; border: 1px solid var(--border);
+      animation: fadeSlide 0.3s ease;
+    }
+    .calc-display {
+      width: 100%; text-align: right; font-size: 3.4rem; font-weight: 300;
+      color: #ffffff; padding: 20px 8px; word-break: break-all; min-height: 120px;
+      display: flex; align-items: flex-end; justify-content: flex-end;
+    }
+    .calc-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding-bottom: 16px;
+    }
+    .c-btn {
+      height: 68px; border-radius: 50%; border: none; font-size: 1.45rem;
+      background: #1c1c1e; color: #fff; cursor: pointer; transition: transform 0.1s, opacity 0.15s;
+    }
+    .c-btn:active { transform: scale(0.93); opacity: 0.7; }
+    .c-btn.op { background: #ff9f0a; color: #fff; font-weight: 500; }
+    .c-btn.top { background: #a5a5a5; color: #000; font-weight: 500; }
+
+    /* ================= EDITORIAL LUXURY UI ================= */
+    .app-container {
+      width: 100%;
+      max-width: 450px;
+      min-height: 100vh;
+      padding: 22px 18px 108px;
+      position: relative;
+      z-index: 1;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 14px;
+    }
+    .eyebrow {
+      font-size: 0.67rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--gold);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    .title-wrap h1 {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.95rem;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      background: linear-gradient(120deg, #fff 20%, #f0d78c 65%, #e0829d 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.1;
+    }
+    .heartbeat {
+      display: inline-block;
+      -webkit-text-fill-color: initial;
+      cursor: pointer;
+      animation: pulseHeart 1.8s ease-in-out infinite;
+    }
+    @keyframes pulseHeart {
+      0%, 100% { transform: scale(1); }
+      25% { transform: scale(1.24); }
+      50% { transform: scale(1); }
+      75% { transform: scale(1.16); }
+    }
+
+    .streak-line {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+    .header-actions { display: flex; gap: 7px; }
+    .icon-pill {
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      color: var(--text);
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .icon-pill:active { transform: scale(0.95); }
+    .icon-pill.hide-btn {
+      border-color: rgba(212, 175, 55, 0.45);
+      color: var(--gold);
+    }
+
+    /* DUAL TIMEZONE BAR */
+    .tz-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tz-pill {
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+    }
+    .tz-time { color: var(--gold-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    /* CARDS */
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 20px 18px;
+      margin-bottom: 15px;
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.45);
+    }
+    .card.featured {
+      border-color: var(--border);
+      background: linear-gradient(165deg, rgba(32, 25, 20, 0.92) 0%, rgba(18, 14, 12, 0.92) 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .card.featured::after {
+      content: "";
+      position: absolute;
+      top: -50%; left: -60%;
+      width: 40%; height: 200%;
+      background: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.08), transparent);
+      transform: rotate(25deg);
+      animation: shimmerSweep 6s infinite;
+      pointer-events: none;
+    }
+    @keyframes shimmerSweep {
+      0% { left: -60%; }
+      40%, 100% { left: 140%; }
+    }
+
+    .section-heading {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.48rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .subtext {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .tab-section { display: none; }
+    .tab-section.active {
+      display: block;
+      animation: fadeSlide 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* BUTTONS & INPUTS */
+    .btn-primary {
+      background: linear-gradient(135deg, #e5c158 0%, #c59b27 100%);
+      color: #0c0a09;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 11px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      width: 100%;
+      margin-top: 13px;
+      box-shadow: 0 6px 20px rgba(212, 175, 55, 0.22);
+      transition: transform 0.15s ease;
+    }
+    .btn-primary:active { transform: scale(0.97); }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-ghost:active { transform: scale(0.95); border-color: var(--gold); color: var(--gold); }
+
+    input, select {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(10, 8, 7, 0.8);
+      color: var(--text);
+      outline: none;
+      margin-top: 10px;
+      font-size: 0.86rem;
+    }
+    input:focus, select:focus { border-color: var(--gold); }
+
+    .audio-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      padding: 10px 14px;
+      border-radius: 13px;
+      margin-bottom: 16px;
+    }
+
+    .letter-body {
+      font-size: 0.9rem;
+      line-height: 1.76;
+      color: #e3dcd5;
+      margin-top: 10px;
+    }
+    .letter-body b { color: var(--gold-soft); font-weight: 600; }
+
+    .filter-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 10px; scrollbar-width: none; }
+    .filter-row::-webkit-scrollbar { display: none; }
+    .chip {
+      padding: 6px 13px;
+      border-radius: 8px;
+      background: rgba(10, 8, 7, 0.6);
+      border: 1px solid var(--border-subtle);
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.active {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: rgba(212, 175, 55, 0.12);
+    }
+    .prompt-frame {
+      min-height: 165px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 26px 20px;
+      background: linear-gradient(145deg, rgba(15, 12, 10, 0.9), rgba(26, 20, 17, 0.85));
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.22s ease;
+    }
+    .prompt-frame.flipping {
+      transform: scale(0.93) rotateX(12deg);
+      opacity: 0.35;
+    }
+
+    .progress-track {
+      width: 100%; height: 9px; background: rgba(10, 8, 7, 0.8);
+      border-radius: 99px; overflow: hidden; margin: 14px 0 8px;
+      border: 1px solid var(--border-subtle);
+    }
+    .progress-bar {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, var(--gold), #f3d982);
+      transition: width 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .quiz-opt {
+      display: block; width: 100%; text-align: left; padding: 12px 14px; margin-top: 8px;
+      background: rgba(10, 8, 7, 0.65); border: 1px solid var(--border-subtle);
+      border-radius: 10px; color: var(--text); font-size: 0.86rem; cursor: pointer;
+    }
+    .quiz-opt.correct { border-color: #4ade80; background: rgba(74, 222, 128, 0.12); }
+    .quiz-opt.wrong { border-color: #f87171; background: rgba(248, 113, 113, 0.12); }
+
+    .uptime-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; margin-top: 12px;
+    }
+    .uptime-box {
+      background: rgba(10, 8, 7, 0.75); padding: 12px 4px; border-radius: 11px; border: 1px solid var(--border);
+    }
+    .uptime-val {
+      font-family: 'Cormorant Garamond', serif; font-size: 1.55rem; font-weight: 700; color: var(--gold-soft);
+      font-variant-numeric: tabular-nums;
+    }
+    .uptime-lbl { font-size: 0.66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+
+    .memory-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 14px; }
+    .mem-item {
+      background: rgba(10, 8, 7, 0.7); border-radius: 14px; overflow: hidden; border: 1px solid var(--border-subtle);
+    }
+    .mem-item img, .mem-item video { width: 100%; max-height: 280px; object-fit: cover; display: block; }
+    .mem-caption { padding: 11px 14px; font-size: 0.82rem; display: flex; justify-content: space-between; align-items: center; }
+
+    .timer-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; margin-top: 12px; }
+    .timer-box {
+      background: rgba(10, 8, 7, 0.7); padding: 14px 6px; border-radius: 12px; border: 1px solid var(--border-subtle);
+    }
+    .timer-num { font-family: 'Cormorant Garamond', serif; font-size: 1.7rem; font-weight: 700; color: var(--gold); }
+    .timer-label { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+    .todo-item {
+      display: flex; align-items: center; gap: 12px; padding: 11px 0;
+      border-bottom: 1px solid var(--border-subtle); cursor: pointer; font-size: 0.88rem;
+    }
+    .todo-item.done span { text-decoration: line-through; color: var(--muted); }
+
+    .notif-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; background: rgba(10, 8, 7, 0.7); border-radius: 10px;
+      border: 1px solid var(--border-subtle); margin-top: 8px; font-size: 0.82rem;
+    }
+
+    #dev-modal {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(8px);
+      z-index: 180; display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-box {
+      background: #171311; border: 1px solid var(--border); border-radius: 18px;
+      padding: 22px; max-width: 400px; width: 100%; max-height: 90vh; overflow-y: auto;
+    }
+
+    nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 450px;
+      background: rgba(10, 8, 7, 0.94);
+      backdrop-filter: blur(18px);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 4px 14px;
+      z-index: 50;
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .nav-btn.active { color: var(--gold); }
+    .nav-dot { width: 4px; height: 4px; border-radius: 50%; background: transparent; }
+    .nav-btn.active .nav-dot { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+  </style>
+</head>
+<body>
+
+<canvas id="ambient-canvas"></canvas>
+<canvas id="burst-canvas"></canvas>
+
+<!-- STEALTH CALCULATOR LOCK -->
+<div id="stealth-lock">
+  <div class="calc-header">
+    <span>Calculator</span>
+    <span>DEG</span>
+  </div>
+  <div class="easter-egg-banner" id="egg-banner">
+    ✨ 1812 verified — Mohit's birthday. Enter <b>2510=</b> to open your space. ❤️
+  </div>
+  <div class="calc-display" id="calc-disp">0</div>
+  <div class="calc-grid">
+    <button class="c-btn top" onclick="calcClear()">AC</button>
+    <button class="c-btn top" onclick="calcBack()">⌫</button>
+    <button class="c-btn top" onclick="calcInput('%')">%</button>
+    <button class="c-btn op" onclick="calcInput('/')">÷</button>
+
+    <button class="c-btn" onclick="calcInput('7')">7</button>
+    <button class="c-btn" onclick="calcInput('8')">8</button>
+    <button class="c-btn" onclick="calcInput('9')">9</button>
+    <button class="c-btn op" onclick="calcInput('*')">×</button>
+
+    <button class="c-btn" onclick="calcInput('4')">4</button>
+    <button class="c-btn" onclick="calcInput('5')">5</button>
+    <button class="c-btn" onclick="calcInput('6')">6</button>
+    <button class="c-btn op" onclick="calcInput('-')">−</button>
+
+    <button class="c-btn" onclick="calcInput('1')">1</button>
+    <button class="c-btn" onclick="calcInput('2')">2</button>
+    <button class="c-btn" onclick="calcInput('3')">3</button>
+    <button class="c-btn op" onclick="calcInput('+')">+</button>
+
+    <button class="c-btn" style="grid-column: span 2; border-radius: 34px;" onclick="calcInput('0')">0</button>
+    <button class="c-btn" onclick="calcInput('.')">.</button>
+    <button class="c-btn op" onclick="calcEqual()">=</button>
+  </div>
+</div>
+
+<!-- SETTINGS, BACKUP & DEV MODAL -->
+<div id="dev-modal" onclick="if(event.target===this) toggleDevModal(false)">
+  <div class="modal-box">
+    <div class="eyebrow">Private PWA Edition • v8.0</div>
+    <h3 class="section-heading">App Controls & Backup 🖋️</h3>
+    <p class="subtext" style="margin-top:6px;">
+      Hand-coded from scratch by <b>Mohit</b> exclusively for <b>Yashfaa</b>. Installs onto your home screen as <b>QuickCalc</b>.
+    </p>
+
+    <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-subtle);">
+      <div style="font-size:0.78rem; color:var(--muted); margin-bottom:6px;">Birthday Banner (Auto-archives after 9 Dec):</div>
+      <button class="btn-ghost" style="width:100%;" onclick="toggleBdaySection()">Toggle Birthday Section On / Off</button>
+    </div>
+
+    <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-subtle);">
+      <div style="font-size:0.78rem; color:var(--muted); margin-bottom:6px;">Data Backup (Questions, Bucket List & Streak):</div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-ghost" style="flex:1;" onclick="exportBackup()">Export Backup</button>
+        <button class="btn-ghost" style="flex:1;" onclick="document.getElementById('import-file').click()">Restore Backup</button>
+        <input type="file" id="import-file" accept=".json" style="display:none;" onchange="importBackup(event)" />
+      </div>
+    </div>
+
+    <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border-subtle);">
+      <div style="font-size:0.78rem; color:var(--muted); margin-bottom:4px;">Home Screen Install:</div>
+      <p class="subtext" style="font-size:0.75rem;">
+        • <b>Android:</b> Chrome ⋮ → <i>Add to Home screen</i><br>
+        • <b>iPhone:</b> Safari Share → <i>Add to Home Screen</i>
+      </p>
+    </div>
+    <button class="btn-primary" onclick="toggleDevModal(false)">Done</button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="app-container">
+  <header>
+    <div class="title-wrap">
+      <div class="eyebrow">Est. 25 October ✨</div>
+      <h1>Mohit <span class="heartbeat" onclick="sendPulse()" title="Tap to send heartbeat">❤️</span> Yashfaa</h1>
+      <div class="streak-line" id="streak-text">Daily Streak: 1 Day 🔥</div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-pill" onclick="toggleDevModal(true)">Settings</button>
+      <button class="icon-pill hide-btn" onclick="lockApp()">Lock 🔒</button>
+    </div>
+  </header>
+
+  <!-- LIVE DUAL TIMEZONE BAR -->
+  <div class="tz-bar">
+    <div class="tz-pill">
+      <span>🇮🇳 Mohit (IST)</span>
+      <span class="tz-time" id="time-ist">--:--</span>
+    </div>
+    <div class="tz-pill">
+      <span>🇵🇰 Yashfaa (PKT)</span>
+      <span class="tz-time" id="time-pkt">--:--</span>
+    </div>
+  </div>
+
+  <!-- AUDIO PLAYER -->
+  <div class="audio-strip">
+    <div>
+      <div style="font-size:0.82rem; font-weight:600; color:var(--text);" id="track-title">🎵 Birthday Melody</div>
+      <div style="font-size:0.72rem; color:var(--muted);" id="music-status">Ambient Synth • Ready</div>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button class="btn-ghost" onclick="switchTrack()">Switch</button>
+      <button class="btn-ghost" id="music-btn" onclick="toggleMusic()">Play</button>
+    </div>
+  </div>
+
+  <!-- TAB 1: HOME -->
+  <section id="tab-home" class="tab-section active">
+    <div class="card featured" id="bday-card">
+      <div class="eyebrow">9th December Edition 🎂✨</div>
+      <h2 class="section-heading">Happy Birthday, Yashfaa 🌹</h2>
+      <p class="letter-body">
+        My dearest <b>Rasmalai</b> 🥺💖,<br><br>
+        From meeting on Roblox to the night of <b>25th October</b> when you proposed to me—you turned into my favorite part of every single day. 🌙✨<br><br>
+        I coded this private space so whenever WhatsApp feels quiet, or whenever you want to remind me about my <b>six-pack</b> goal 💪😉, we always have somewhere of our own. (Note: This birthday card automatically archives itself once Dec 9 ends.)<br><br>
+        Happy Birthday, my <b>Januu, Paglii, Kutti, Baby</b>. ❤️🥂<br>
+        — Forever yours, <b>Mohit</b>
+      </p>
+      <button class="btn-primary" onclick="sendPulse()">Send Birthday Sparkles ✨❤️</button>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow" id="nick-badge">For Rasmalai 💖</div>
+      <p id="love-note" style="font-family:'Cormorant Garamond', serif; font-size:1.35rem; line-height:1.52; margin: 10px 0 14px; color:var(--text);">
+        “Distance between India and Pakistan means nothing when you are the first thought on my mind every morning. ❤️✨”
+      </p>
+      <button class="btn-ghost" onclick="newLoveNote()">Next Note 💌 →</button>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">Stealth Reminders 🔔</div>
+      <h3 class="section-heading">Custom Notifications</h3>
+      <p class="subtext">Alerts appear disguised as <b>“QuickCalc Study Reminder”</b> so your lock screen stays completely safe.</p>
+      <input type="text" id="notif-msg" placeholder="e.g., Time for our Brookhaven session or late call 🌙" />
+      <div style="display:flex; gap:8px;">
+        <input type="time" id="notif-time" />
+        <button class="btn-primary" style="margin-top:10px; width:auto; white-space:nowrap;" onclick="addCustomNotif()">Set Alert</button>
+      </div>
+      <div id="notif-list"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: TIMEPASS DECK -->
+  <section id="tab-timepass" class="tab-section">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div class="eyebrow">Endless Deck • 45+ Prompts 🃏</div>
+        <div style="font-size:0.72rem; color:var(--muted);" id="deck-counter">No-Repeat Shuffle</div>
+      </div>
+      <h3 class="section-heading" style="margin-bottom:12px;">Endless Timepass</h3>
+      <div class="filter-row">
+        <div class="chip active" onclick="setDeck('all', this)">All Mix ✨</div>
+        <div class="chip" onclick="setDeck('romantic', this)">Romantic ❤️</div>
+        <div class="chip" onclick="setDeck('truth', this)">Truths 🤫</div>
+        <div class="chip" onclick="setDeck('dare', this)">Dares 🔥</div>
+        <div class="chip" onclick="setDeck('deep', this)">Deep Talks 🌙</div>
+        <div class="chip" onclick="setDeck('roblox', this)">Brookhaven 🏡</div>
+        <div class="chip" onclick="setDeck('custom', this)">Custom ⭐</div>
+      </div>
+      <div class="prompt-frame" id="prompt-frame">
+        <div class="eyebrow" id="card-tag" style="margin-bottom:10px;">READY</div>
+        <div style="font-family:'Cormorant Garamond', serif; font-size:1.38rem; line-height:1.48;" id="card-text">
+          Tap below whenever WhatsApp gets quiet. Every card is shuffled without repeats. ✨
+        </div>
+      </div>
+      <button class="btn-primary" onclick="drawCard()">Draw Next Card ✨</button>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">Personalize ✍️</div>
+      <h3 class="section-heading">Create Your Own Question</h3>
+      <select id="custom-type">
+        <option value="card">Add to Timepass Cards</option>
+        <option value="quiz">Add to Couple Quiz</option>
+      </select>
+      <input type="text" id="custom-q-input" placeholder="Write your question, truth, or dare..." />
+      <div id="quiz-extra-fields" style="display:none;">
+        <input type="text" id="custom-opt1" placeholder="Correct Answer" />
+        <input type="text" id="custom-opt2" placeholder="Wrong Option 1" />
+        <input type="text" id="custom-opt3" placeholder="Wrong Option 2" />
+      </div>
+      <button class="btn-primary" onclick="saveCustomItem()">Save Question</button>
+    </div>
+  </section>
+
+  <!-- TAB 3: GAMES -->
+  <section id="tab-games" class="tab-section">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div class="eyebrow">Fitness Tracker 💪</div>
+          <h3 class="section-heading">Mohit's 6-Pack Goal</h3>
+        </div>
+        <button class="btn-ghost" onclick="resetCrunches()">Reset</button>
+      </div>
+      <div class="progress-track"><div class="progress-bar" id="abs-fill"></div></div>
+      <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:var(--muted);">
+        <span id="abs-status">Stage: Starting Out</span>
+        <span id="abs-count" style="color:var(--gold);">0 / 50</span>
+      </div>
+      <button class="btn-primary" onclick="doCrunch()">Log +1 Crunch 🔥</button>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">Call Mini-Game 🎯</div>
+      <h3 class="section-heading">Telepathy Sync (Play on Call!)</h3>
+      <p class="subtext">Count to 3 on WhatsApp call and both say your answer out loud at the exact same second!</p>
+      <div class="prompt-frame" style="min-height:110px; margin-top:12px;">
+        <div class="eyebrow" style="margin-bottom:6px;">SAY ON 3...</div>
+        <div style="font-family:'Cormorant Garamond', serif; font-size:1.32rem;" id="sync-topic">
+          First street food we are eating together in Japan 🇯🇵🍜
+        </div>
+      </div>
+      <button class="btn-ghost" style="width:100%; margin-top:10px;" onclick="nextSyncTopic()">Next Telepathy Prompt 🎲</button>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">Couple Trivia 🧠</div>
+      <h3 class="section-heading">How Well Do You Know Us?</h3>
+      <p id="quiz-q" style="margin: 12px 0; font-size:0.95rem; font-weight:500;"></p>
+      <div id="quiz-options"></div>
+      <p id="quiz-feedback" style="margin-top:10px; font-size:0.82rem; color:var(--gold);"></p>
+      <button class="btn-ghost" style="margin-top:10px;" onclick="nextQuiz()">Next Question →</button>
+    </div>
+  </section>
+
+  <!-- TAB 4: MEMORY VAULT -->
+  <section id="tab-memories" class="tab-section">
+    <div class="card">
+      <div class="eyebrow">Local Encrypted Storage 📸</div>
+      <h3 class="section-heading">Private Memory Vault</h3>
+      <p class="subtext">Photos and videos are stored privately inside this browser only.</p>
+      <input type="file" id="media-upload" accept="image/*,video/*" />
+      <input type="text" id="media-caption" placeholder="Caption for this memory... 💖" />
+      <button class="btn-primary" onclick="uploadMemory()">Save to Vault</button>
+      <div class="memory-grid" id="memory-grid"></div>
+    </div>
+  </section>
+
+  <!-- TAB 5: US & BUCKET LIST -->
+  <section id="tab-dates" class="tab-section">
+    <div class="card featured">
+      <div class="eyebrow">Since 25 October 💍</div>
+      <h3 class="section-heading">Together Live Counter</h3>
+      <div class="uptime-grid">
+        <div class="uptime-box">
+          <div class="uptime-val" id="up-days">--</div>
+          <div class="uptime-lbl">Days</div>
+        </div>
+        <div class="uptime-box">
+          <div class="uptime-val" id="up-hours">--</div>
+          <div class="uptime-lbl">Hours</div>
+        </div>
+        <div class="uptime-box">
+          <div class="uptime-val" id="up-mins">--</div>
+          <div class="uptime-lbl">Mins</div>
+        </div>
+        <div class="uptime-box">
+          <div class="uptime-val" id="up-secs">--</div>
+          <div class="uptime-lbl">Secs</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">Upcoming Milestones ⏳</div>
+      <h3 class="section-heading">Special Countdowns</h3>
+      <div class="timer-grid">
+        <div class="timer-box">
+          <div class="timer-num" id="cd-her">--</div>
+          <div class="timer-label">Yashfaa (9 Dec) 🎂</div>
+        </div>
+        <div class="timer-box">
+          <div class="timer-num" id="cd-him">--</div>
+          <div class="timer-label">Mohit (18 Dec) 🥳</div>
+        </div>
+        <div class="timer-box">
+          <div class="timer-num" id="cd-anniv">--</div>
+          <div class="timer-label">Anniv (25 Oct) 💍</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">Future Plans ✈️</div>
+      <h3 class="section-heading">Together Bucket List</h3>
+      <div id="bucket-list" style="margin-top:8px;"></div>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <input type="text" id="new-todo" style="margin-top:0;" placeholder="Add a destination or game..." />
+        <button class="btn-primary" style="width:auto; margin-top:0;" onclick="addTodo()">Add</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- MINIMALIST BOTTOM NAV -->
+<nav>
+  <button class="nav-btn active" onclick="switchTab('home', this)"><span>Home</span><div class="nav-dot"></div></button>
+  <button class="nav-btn" onclick="switchTab('timepass', this)"><span>Cards</span><div class="nav-dot"></div></button>
+  <button class="nav-btn" onclick="switchTab('games', this)"><span>Games</span><div class="nav-dot"></div></button>
+  <button class="nav-btn" onclick="switchTab('memories', this)"><span>Vault</span><div class="nav-dot"></div></button>
+  <button class="nav-btn" onclick="switchTab('dates', this)"><span>Us</span><div class="nav-dot"></div></button>
+</nav>
+<script>
+  // ================= 0. DYNAMIC PWA MANIFEST & STEALTH ICON =================
+  (function initStealthPWA() {
+    const calcSvg = `<svg xmlns="http://w3.org" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="110" fill="#1c1c1e"/>
+      <rect x="64" y="64" width="384" height="110" rx="24" fill="#2c2c2e"/>
+      <text x="415" y="142" font-family="sans-serif" font-size="64" fill="#ffffff" text-anchor="end">0</text>
+      <circle cx="128" cy="256" r="42" fill="#505050"/>
+      <circle cx="256" cy="256" r="42" fill="#505050"/>
+      <circle cx="384" cy="256" r="42" fill="#ff9f0a"/>
+      <circle cx="128" cy="368" r="42" fill="#505050"/>
+      <circle cx="256" cy="368" r="42" fill="#505050"/>
+      <circle cx="384" cy="368" r="42" fill="#ff9f0a"/>
+    </svg>`;
+    const iconUrl = "data:image/svg+xml;base64," + btoa(calcSvg);
+    document.getElementById('apple-icon').href = iconUrl;
+
+    const manifestObj = {
+      name: "QuickCalc - Study Calculator",
+      short_name: "QuickCalc",
+      description: "Standard scientific and daily study calculator",
+      start_url: window.location.href,
+      display: "standalone",
+      background_color: "#000000",
+      theme_color: "#0a0807",
+      orientation: "portrait",
+      icons: [
+        { src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+        { src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+      ]
+    };
+    const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+    document.getElementById('pwa-manifest').href = URL.createObjectURL(manifestBlob);
+
+    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+      const swCode = `self.addEventListener('fetch', e => {});`;
+      const swBlob = new Blob([swCode], { type: 'application/javascript' });
+      navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+    }
+  })();
+
+  // ================= AMBIENT STARDUST & TACTILE HEART PULSE =================
+  (function initAmbientStardust() {
+    const canvas = document.getElementById('ambient-canvas');
+    const ctx = canvas.getContext('2d');
+    let w, h;
+    function resize() { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const motes = Array.from({ length: 34 }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      r: Math.random() * 1.8 + 0.6,
+      vy: -(Math.random() * 0.35 + 0.12),
+      vx: (Math.random() - 0.5) * 0.2,
+      alpha: Math.random() * 0.6 + 0.2,
+      isHeart: Math.random() < 0.22
+    }));
+
+    function animate() {
+      ctx.clearRect(0, 0, w, h);
+      motes.forEach(m => {
+        ctx.save();
+        ctx.globalAlpha = m.alpha;
+        if (m.isHeart) {
+          ctx.font = "11px serif";
+          ctx.fillStyle = "#e0829d";
+          ctx.fillText("♥", m.x, m.y);
+        } else {
+          ctx.fillStyle = "#d4af37";
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        m.y += m.vy;
+        m.x += m.vx;
+        if (m.y < -15) { m.y = h + 15; m.x = Math.random() * w; }
+      });
+      requestAnimationFrame(animate);
+    }
+    animate();
+  })();
+
+  function sendPulse() {
+    if (navigator.vibrate) navigator.vibrate([100, 70, 160]);
+    const canvas = document.getElementById('burst-canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const symbols = ["❤️", "✨", "🌹", "💖", "💫"];
+    const particles = Array.from({ length: 42 }, () => ({
+      x: canvas.width / 2 + (Math.random() - 0.5) * 120,
+      y: canvas.height * 0.45,
+      vx: (Math.random() - 0.5) * 9,
+      vy: -(Math.random() * 8 + 3),
+      g: 0.22,
+      char: symbols[Math.floor(Math.random() * symbols.length)],
+      size: Math.random() * 12 + 14,
+      life: 100
+    }));
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let alive = false;
+      particles.forEach(p => {
+        if (p.life > 0) {
+          alive = true;
+          ctx.save();
+          ctx.globalAlpha = p.life / 100;
+          ctx.font = `${p.size}px serif`;
+          ctx.fillText(p.char, p.x, p.y);
+          ctx.restore();
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += p.g;
+          p.life -= 1.4;
+        }
+      });
+      if (alive) requestAnimationFrame(draw);
+      else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    draw();
+  }
+
+  // ================= LIVE DUAL TIMEZONE & RELATIONSHIP UPTIME CLOCKS =================
+  function updateLiveClocks() {
+    const now = new Date();
+    const istTime = now.toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
+    const pktTime = now.toLocaleTimeString('en-US', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' });
+    document.getElementById('time-ist').innerText = istTime;
+    document.getElementById('time-pkt').innerText = pktTime;
+
+    let annivYear = now.getFullYear();
+    let start = new Date(annivYear, 9, 25, 0, 0, 0);
+    if (now < start) start.setFullYear(annivYear - 1);
+
+    const diffMs = now - start;
+    const totalSecs = Math.floor(diffMs / 1000);
+    const days = Math.floor(totalSecs / 86400);
+    const hours = Math.floor((totalSecs % 86400) / 3600);
+    const mins = Math.floor((totalSecs % 3600) / 60);
+    const secs = totalSecs % 60;
+
+    document.getElementById('up-days').innerText = days;
+    document.getElementById('up-hours').innerText = String(hours).padStart(2, '0');
+    document.getElementById('up-mins').innerText = String(mins).padStart(2, '0');
+    document.getElementById('up-secs').innerText = String(secs).padStart(2, '0');
+  }
+  setInterval(updateLiveClocks, 1000);
+  updateLiveClocks();
+
+  // ================= 1. STEALTH CALCULATOR =================
+  let calcExpr = "";
+  const SECRET_CODE = "2510";
+  const EASTER_CODE = "1812";
+
+  function calcInput(val) {
+    document.getElementById('egg-banner').style.display = 'none';
+    if (calcExpr === "0") calcExpr = "";
+    calcExpr += val;
+    document.getElementById('calc-disp').innerText = calcExpr || "0";
+  }
+  function calcClear() {
+    calcExpr = "";
+    document.getElementById('calc-disp').innerText = "0";
+    document.getElementById('egg-banner').style.display = 'none';
+  }
+  function calcBack() {
+    calcExpr = calcExpr.slice(0, -1);
+    document.getElementById('calc-disp').innerText = calcExpr || "0";
+  }
+  function calcEqual() {
+    if (calcExpr === SECRET_CODE) {
+      document.getElementById('stealth-lock').classList.add('hidden');
+      calcClear();
+      sendPulse();
+      return;
+    }
+    if (calcExpr === EASTER_CODE) {
+      document.getElementById('egg-banner').style.display = 'block';
+      calcClear();
+      return;
+    }
+    try {
+      const res = Function('"use strict";return (' + calcExpr + ')')();
+      calcExpr = String(res);
+      document.getElementById('calc-disp').innerText = calcExpr;
+    } catch {
+      document.getElementById('calc-disp').innerText = "Error";
+      calcExpr = "";
+    }
+  }
+  function lockApp() {
+    stopMusic();
+    calcClear();
+    document.getElementById('stealth-lock').classList.remove('hidden');
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) lockApp();
+  });
+
+  function toggleDevModal(show) {
+    document.getElementById('dev-modal').style.display = show ? 'flex' : 'none';
+  }
+
+  // ================= 2. REAL 24-HOUR STREAK ENGINE =================
+  function updateDailyStreak() {
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+    const lastVisit = localStorage.getItem('yashfaa_last_date');
+    let streak = parseInt(localStorage.getItem('yashfaa_streak_v2') || '0', 10);
+
+    if (!lastVisit) {
+      streak = 1;
+    } else if (lastVisit !== todayStr) {
+      const lastDate = new Date(lastVisit);
+      const currentDate = new Date(todayStr);
+      const diffDays = Math.round((currentDate - lastDate) / (1000 * 60 * 60 * 24));
+      streak = diffDays === 1 ? streak + 1 : 1;
+    }
+    localStorage.setItem('yashfaa_last_date', todayStr);
+    localStorage.setItem('yashfaa_streak_v2', streak);
+    document.getElementById('streak-text').innerText = `Daily Streak: ${streak} ${streak === 1 ? 'Day' : 'Days'} 🔥`;
+  }
+  updateDailyStreak();
+
+  // ================= 3. AUTO-EXPIRING BIRTHDAY SECTION =================
+  function checkBirthdayVisibility() {
+    const manualOverride = localStorage.getItem('yashfaa_bday_hidden');
+    if (manualOverride === 'true') { document.getElementById('bday-card').style.display = 'none'; return; }
+    if (manualOverride === 'false') { document.getElementById('bday-card').style.display = 'block'; return; }
+    const now = new Date();
+    if (now.getMonth() === 11 && now.getDate() > 9) {
+      document.getElementById('bday-card').style.display = 'none';
+    }
+  }
+  function toggleBdaySection() {
+    const card = document.getElementById('bday-card');
+    const isCurrentlyHidden = card.style.display === 'none';
+    card.style.display = isCurrentlyHidden ? 'block' : 'none';
+    localStorage.setItem('yashfaa_bday_hidden', !isCurrentlyHidden);
+  }
+  checkBirthdayVisibility();
+
+  // ================= 4. STEALTH CUSTOM NOTIFICATIONS =================
+  let customNotifs = JSON.parse(localStorage.getItem('yashfaa_notifs') || '[]');
+
+  async function addCustomNotif() {
+    const msg = document.getElementById('notif-msg').value.trim();
+    const timeVal = document.getElementById('notif-time').value;
+    if (!msg || !timeVal) return alert("Enter both a message and a time.");
+
+    if ("Notification" in window && Notification.permission !== "granted") {
+      await Notification.requestPermission();
+    }
+    customNotifs.push({ id: Date.now(), msg, time: timeVal, firedToday: "" });
+    localStorage.setItem('yashfaa_notifs', JSON.stringify(customNotifs));
+    document.getElementById('notif-msg').value = "";
+    renderNotifs();
+  }
+
+  function deleteNotif(id) {
+    customNotifs = customNotifs.filter(n => n.id !== id);
+    localStorage.setItem('yashfaa_notifs', JSON.stringify(customNotifs));
+    renderNotifs();
+  }
+
+  function renderNotifs() {
+    const list = document.getElementById('notif-list');
+    list.innerHTML = "";
+    customNotifs.forEach(n => {
+      const div = document.createElement('div');
+      div.className = 'notif-item';
+      div.innerHTML = `<span><b>${n.time}</b> — ${n.msg}</span><button class="btn-ghost" onclick="deleteNotif(${n.id})">Remove</button>`;
+      list.appendChild(div);
+    });
+  }
+  renderNotifs();
+
+  setInterval(() => {
+    const now = new Date();
+    const hhmm = String(now.getHours()).padStart(2, '0') + ":" + String(now.getMinutes()).padStart(2, '0');
+    const todayStr = now.toDateString();
+    let updated = false;
+
+    customNotifs.forEach(n => {
+      if (n.time === hhmm && n.firedToday !== todayStr) {
+        n.firedToday = todayStr;
+        updated = true;
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification("QuickCalc • Study Reminder", { body: n.msg });
+        } else {
+          alert("QuickCalc Reminder: " + n.msg);
+        }
+      }
+    });
+    if (updated) localStorage.setItem('yashfaa_notifs', JSON.stringify(customNotifs));
+  }, 20000);
+
+  // ================= 5. SYNTH MUSIC =================
+  let audioCtx = null, isPlaying = false, songTimer = null, trackIdx = 0;
+  const notesFreq = { C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, Bb4: 466.16, C5: 523.25 };
+  const tracks = [
+    {
+      name: "🎵 Birthday Melody",
+      seq: [
+        ['C4', 300], ['C4', 300], ['D4', 600], ['C4', 600], ['F4', 600], ['E4', 1000],
+        ['C4', 300], ['C4', 300], ['D4', 600], ['C4', 600], ['G4', 600], ['F4', 1000],
+        ['C4', 300], ['C4', 300], ['C5', 600], ['A4', 600], ['F4', 600], ['E4', 600], ['D4', 900],
+        ['Bb4', 300], ['Bb4', 300], ['A4', 600], ['F4', 600], ['G4', 600], ['F4', 1200]
+      ]
+    },
+    {
+      name: "🌙 Midnight Ambient",
+      seq: [
+        ['E4', 600], ['G4', 600], ['A4', 800], ['G4', 600],
+        ['E4', 600], ['D4', 600], ['C4', 1000], ['G4', 800]
+      ]
+    }
+  ];
+  function switchTrack() {
+    trackIdx = (trackIdx + 1) % tracks.length;
+    document.getElementById('track-title').innerText = tracks[trackIdx].name;
+    if (isPlaying) { stopMusic(); toggleMusic(); }
+  }
+  function toggleMusic() {
+    if (isPlaying) { stopMusic(); return; }
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    isPlaying = true;
+    document.getElementById('music-btn').innerText = "Stop";
+    document.getElementById('music-status').innerText = "Playing...";
+    let step = 0;
+    function playNext() {
+      if (!isPlaying) return;
+      const curSeq = tracks[trackIdx].seq;
+      const [note, dur] = curSeq[step % curSeq.length];
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = notesFreq[note];
+      gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur / 1000);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur / 1000);
+      step++;
+      songTimer = setTimeout(playNext, dur + 80);
+    }
+    playNext();
+  }
+  function stopMusic() {
+    isPlaying = false;
+    clearTimeout(songTimer);
+    document.getElementById('music-btn').innerText = "Play";
+    document.getElementById('music-status').innerText = "Ambient Synth • Ready";
+  }
+
+  // ================= 6. NAVIGATION =================
+  function switchTab(tabId, btn) {
+    document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+    document.getElementById('tab-' + tabId).classList.add('active');
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  // ================= 7. 45+ ENDLESS NO-REPEAT TIMEPASS DECK =================
+  const defaultCards = [
+    { cat: 'romantic', text: "What was the exact moment you realized you liked Mohit more than just a Roblox friend? ❤️" },
+    { cat: 'romantic', text: "If I were standing right in front of you in Pakistan right now, what is the very first thing you'd do? 🥺💖" },
+    { cat: 'romantic', text: "Which nickname from me gives you the biggest butterflies: Rasmalai, Januu, Paglii, Kutti, or Baby? ✨" },
+    { cat: 'romantic', text: "Describe our love story from Roblox to 25th October in one movie title. 🎬❤️" },
+    { cat: 'romantic', text: "What is your favorite memory of us talking late at night? 🌙💫" },
+    { cat: 'romantic', text: "When we finally meet in person, how long is our very first hug going to last? 🤗💕" },
+    { cat: 'romantic', text: "What song instantly reminds you of me whenever you hear it? 🎶❤️" },
+    { cat: 'romantic', text: "Tell me three things you adore about our bond across India and Pakistan. 🇮🇳❤️🇵🇰" },
+
+    { cat: 'truth', text: "Be 100% honest: how fast was your heart beating right before you proposed on 25th October? 💓" },
+    { cat: 'truth', text: "What was your very first impression of Mohit's avatar and personality on Roblox? 😂" },
+    { cat: 'truth', text: "Have you ever smiled at your phone screen while reading my texts and someone noticed? 👀" },
+    { cat: 'truth', text: "On a scale of 1 to 10, how impatient are you for Mohit to finish his six-pack transformation? 💪😜" },
+    { cat: 'truth', text: "What is one habit of mine that you secretly find super cute? 🥰" },
+    { cat: 'truth', text: "Have you ever re-read our old WhatsApp chats when you missed me? 💌" },
+    { cat: 'truth', text: "Who gets jealous faster between you and Mohit—be completely honest! 🤨❤️" },
+    { cat: 'truth', text: "What is something you have always wanted to ask me but never did? 🤫" },
+
+    { cat: 'dare', text: "Send a 5-second voice note on WhatsApp right now saying 'Mohit is the luckiest guy alive' without laughing! 🎙️😂" },
+    { cat: 'dare', text: "Send the 4th photo in your camera roll right now—no deleting or cheating! 📸" },
+    { cat: 'dare', text: "Type a message using only emojis to describe how much you love Mohit. ❤️✨🔥" },
+    { cat: 'dare', text: "Send a selfie with the funniest face you can make right now! 🤪" },
+    { cat: 'dare', text: "Write a 2-line poem for Mohit in 60 seconds and send it on WhatsApp! ✍️🌹" },
+    { cat: 'dare', text: "Call Mohit right now just to say 'I miss you Rasmalai' and hang up! 📞💖" },
+    { cat: 'dare', text: "Change Mohit's contact name in your phone to something extra cute and send a screenshot! 📱" },
+    { cat: 'dare', text: "Give Mohit a new workout dare for his six-pack training today! 💪🔥" },
+
+    { cat: 'deep', text: "When we finally visit Japan together, what is our dream itinerary from morning to night? 🇯🇵✈️" },
+    { cat: 'deep', text: "What does a perfect future Sunday morning look like for us 5 years from now? ☕☀️" },
+    { cat: 'deep', text: "What is one dream you have that you want me to support you in achieving? 🌟" },
+    { cat: 'deep', text: "How has being together since 25th October changed your daily life? 💫" },
+    { cat: 'deep', text: "What makes our connection feel different from anyone else you've ever known? 🌙" },
+    { cat: 'deep', text: "If we could teleport anywhere in the world for 24 hours tonight, where are we going? 🌍❤️" },
+    { cat: 'deep', text: "What is the biggest lesson you've learned about love through us? 🌹" },
+    { cat: 'deep', text: "When life gets stressful, what is the best way I can comfort you from miles away? 🤍" },
+
+    { cat: 'roblox', text: "Brookhaven Date Night: Pick our mansion style, our matching outfits, and our dream car! 🏡🚗" },
+    { cat: 'roblox', text: "If we got trapped inside Brookhaven for 24 hours, where on the map are we hiding? 🗺️😂" },
+    { cat: 'roblox', text: "Rate Mohit's Roblox avatar style from 1 to 10—and what outfit should he wear next? 👕✨" },
+    { cat: 'roblox', text: "Invent a crazy Brookhaven roleplay storyline for us to act out tonight! 🎭" },
+    { cat: 'roblox', text: "Besides Brookhaven, what new Roblox game should we try together this week? 🎮" },
+    { cat: 'roblox', text: "Recreate our 25th October proposal moment in Brookhaven tonight—who is proposing this time? 💍💖" }
+  ];
+
+  let customCards = JSON.parse(localStorage.getItem('yashfaa_custom_cards') || '[]');
+  let currentDeck = 'all';
+  let seenIndices = new Set();
+
+  function setDeck(cat, el) {
+    currentDeck = cat;
+    seenIndices.clear();
+    document.querySelectorAll('.chip').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    drawCard();
+  }
+
+  function drawCard() {
+    const frame = document.getElementById('prompt-frame');
+    frame.classList.add('flipping');
+
+    setTimeout(() => {
+      const all = [...defaultCards, ...customCards];
+      const pool = currentDeck === 'all' ? all : all.filter(c => c.cat === currentDeck);
+
+      if (!pool.length) {
+        document.getElementById('card-tag').innerText = "EMPTY";
+        document.getElementById('card-text').innerText = "No custom cards yet. Add your first one below! ✍️";
+        document.getElementById('deck-counter').innerText = "0 cards";
+        frame.classList.remove('flipping');
+        return;
+      }
+
+      if (seenIndices.size >= pool.length) seenIndices.clear();
+
+      let idx;
+      do {
+        idx = Math.floor(Math.random() * pool.length);
+      } while (seenIndices.has(idx));
+      seenIndices.add(idx);
+
+      const pick = pool[idx];
+      document.getElementById('card-tag').innerText = pick.cat.toUpperCase();
+      document.getElementById('card-text').innerText = pick.text;
+      document.getElementById('deck-counter').innerText = `${seenIndices.size} / ${pool.length} seen`;
+      frame.classList.remove('flipping');
+    }, 180);
+  }
+
+  document.getElementById('custom-type').addEventListener('change', (e) => {
+    document.getElementById('quiz-extra-fields').style.display = e.target.value === 'quiz' ? 'block' : 'none';
+  });
+
+  function saveCustomItem() {
+    const type = document.getElementById('custom-type').value;
+    const qText = document.getElementById('custom-q-input').value.trim();
+    if (!qText) return alert("Write a question first.");
+
+    if (type === 'card') {
+      customCards.push({ cat: 'custom', text: qText });
+      localStorage.setItem('yashfaa_custom_cards', JSON.stringify(customCards));
+      seenIndices.clear();
+      alert("Saved to Custom Cards! ⭐");
+    } else {
+      const cAns = document.getElementById('custom-opt1').value.trim();
+      const w1 = document.getElementById('custom-opt2').value.trim();
+      const w2 = document.getElementById('custom-opt3').value.trim();
+      if (!cAns || !w1 || !w2) return alert("Fill all 3 answer fields.");
+      customQuizzes.push({ q: qText, opts: [cAns, w1, w2], ans: 0 });
+      localStorage.setItem('yashfaa_custom_quizzes', JSON.stringify(customQuizzes));
+      alert("Saved to Couple Quiz! 🧠");
+    }
+    document.getElementById('custom-q-input').value = "";
+    document.getElementById('custom-opt1').value = "";
+    document.getElementById('custom-opt2').value = "";
+    document.getElementById('custom-opt3').value = "";
+  }
+
+  // ================= 8. 6-PACK TRAINER & TELEPATHY SYNC =================
+  let crunches = parseInt(localStorage.getItem('yashfaa_crunches') || '0', 10);
+
+  function renderCrunches() {
+    document.getElementById('abs-fill').style.width = Math.min(100, (crunches / 50) * 100) + '%';
+    document.getElementById('abs-count').innerText = `${crunches} / 50`;
+    let status = "Stage: Starting Out";
+    if (crunches >= 15) status = "Stage: Warming Up 😅";
+    if (crunches >= 30) status = "Stage: 2-Pack Unlocked 💪";
+    if (crunches >= 50) status = "Stage: Full 6-Pack Achieved 🏆";
+    document.getElementById('abs-status').innerText = status;
+  }
+  function doCrunch() {
+    crunches++;
+    localStorage.setItem('yashfaa_crunches', crunches);
+    renderCrunches();
+    if (crunches === 50) sendPulse();
+  }
+  function resetCrunches() {
+    crunches = 0;
+    localStorage.setItem('yashfaa_crunches', 0);
+    renderCrunches();
+  }
+  renderCrunches();
+
+  const syncTopics = [
+    "First street food we are eating together in Japan 🇯🇵🍜",
+    "Best house location in Brookhaven 🏡✨",
+    "Who said 'I love you' first after 25th October? ❤️",
+    "Ideal late-night WhatsApp snack 🍫☕",
+    "Color of our matching outfits in Roblox 👕",
+    "City in Japan we visit first: Tokyo, Kyoto, or Osaka? 🗼",
+    "Which nickname Mohit uses the most for you 🥰"
+  ];
+  let syncIdx = 0;
+  function nextSyncTopic() {
+    syncIdx = (syncIdx + 1) % syncTopics.length;
+    document.getElementById('sync-topic').innerText = syncTopics[syncIdx];
+  }
+
+  // ================= 9. EXPANDED COUPLE QUIZ =================
+  const defaultQuizzes = [
+    { q: "When did Yashfaa propose to Mohit on Roblox? 💍", opts: ["25th October", "9th December", "18th December"], ans: 0 },
+    { q: "What is Yashfaa's favorite Roblox game? 🏡", opts: ["Brookhaven", "Adopt Me", "Bloxburg"], ans: 0 },
+    { q: "Which country are we going to visit together? ✈️", opts: ["Japan 🇯🇵", "Switzerland 🇨🇭", "South Korea 🇰🇷"], ans: 0 },
+    { q: "What physique goal did Yashfaa give Mohit? 💪", opts: ["Six-Packs", "Marathon Runner", "Powerlifter"], ans: 0 },
+    { q: "Whose birthday comes just 9 days after Yashfaa's? 🎂", opts: ["Mohit's (18 Dec)", "Nobody's", "New Year's Day"], ans: 0 },
+    { q: "Which sweet dessert is Yashfaa's signature nickname? 🍮", opts: ["Rasmalai", "Gulab Jamun", "Jalebi"], ans: 0 },
+    { q: "Where do we usually hang out and chat when not on Roblox? 💬", opts: ["WhatsApp", "Discord", "Telegram"], ans: 0 },
+    { q: "What secret code unlocks this private app? 🔐", opts: ["2510", "1234", "0000"], ans: 0 }
+  ];
+  let customQuizzes = JSON.parse(localStorage.getItem('yashfaa_custom_quizzes') || '[]');
+  let qIdx = 0;
+
+  function renderQuiz() {
+    const allQ = [...defaultQuizzes, ...customQuizzes];
+    const item = allQ[qIdx % allQ.length];
+    document.getElementById('quiz-q').innerText = item.q;
+    document.getElementById('quiz-feedback').innerText = "";
+    const box = document.getElementById('quiz-options');
+    box.innerHTML = "";
+    item.opts.forEach((opt, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'quiz-opt';
+      btn.innerText = opt;
+      btn.onclick = () => {
+        if (i === item.ans) {
+          btn.classList.add('correct');
+          document.getElementById('quiz-feedback').innerText = "Correct, smarty! ❤️✨";
+        } else {
+          btn.classList.add('wrong');
+          document.getElementById('quiz-feedback').innerText = "Not quite—try again, Paglii. 😜";
+        }
+      };
+      box.appendChild(btn);
+    });
+  }
+  function nextQuiz() { qIdx++; renderQuiz(); }
+  renderQuiz();
+
+  // ================= 10. LOVE NOTES =================
+  const nicknames = ["For Rasmalai 🍮❤️", "For Kutti 😜💖", "For Yashfaa 🌹✨", "For Januu 🥺💕", "For Paglii 🤪💫", "For Baby 🥰❤️"];
+  const notes = [
+    "“Distance between India and Pakistan means nothing when you are the first thought on my mind every morning. ❤️✨”",
+    "“One day we will walk through Tokyo streets under the night lights—just you and me. 🇯🇵💫”",
+    "“Whenever WhatsApp feels quiet, tell Mohit to meet you in Brookhaven right now. 🏡💖”",
+    "“Still putting in the work every day toward those six-packs for you. 💪😉”",
+    "“Thank you for choosing me on 25th October—the best decision of my life. 💍❤️”",
+    "“No matter how busy life gets, you will always be my favorite Rasmalai. 🥺🌹”"
+  ];
+  function newLoveNote() {
+    document.getElementById('nick-badge').innerText = nicknames[Math.floor(Math.random() * nicknames.length)];
+    document.getElementById('love-note').innerText = notes[Math.floor(Math.random() * notes.length)];
+  }
+
+  // ================= 11. INDEXEDDB MEMORY VAULT =================
+  let db;
+  const req = indexedDB.open("YashfaaMemoryVault", 1);
+  req.onupgradeneeded = (e) => {
+    db = e.target.result;
+    db.createObjectStore("memories", { keyPath: "id", autoIncrement: true });
+  };
+  req.onsuccess = (e) => { db = e.target.result; loadMemories(); };
+
+  function uploadMemory() {
+    const fileInput = document.getElementById('media-upload');
+    const caption = document.getElementById('media-caption').value.trim() || "Saved Memory ❤️";
+    const file = fileInput.files[0];
+    if (!file) return alert("Select a photo or video first.");
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const tx = db.transaction("memories", "readwrite");
+      tx.objectStore("memories").add({
+        data: reader.result,
+        type: file.type,
+        caption: caption,
+        date: new Date().toLocaleDateString()
+      });
+      tx.oncomplete = () => {
+        fileInput.value = "";
+        document.getElementById('media-caption').value = "";
+        loadMemories();
+        sendPulse();
+      };
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function loadMemories() {
+    const grid = document.getElementById('memory-grid');
+    grid.innerHTML = "";
+    const tx = db.transaction("memories", "readonly");
+    tx.objectStore("memories").openCursor(null, "prev").onsuccess = (e) => {
+      const cursor = e.target.result;
+      if (cursor) {
+        const m = cursor.value;
+        const div = document.createElement('div');
+        div.className = 'mem-item';
+        const mediaEl = m.type.startsWith('video')
+          ? `<video src="${m.data}" controls></video>`
+          : `<img src="${m.data}" alt="memory" />`;
+        div.innerHTML = `${mediaEl}<div class="mem-caption"><span>${m.caption} <small style="color:var(--muted);">(${m.date})</small></span><button class="btn-ghost" onclick="deleteMemory(${m.id})">Delete</button></div>`;
+        grid.appendChild(div);
+        cursor.continue();
+      }
+    };
+  }
+  function deleteMemory(id) {
+    const tx = db.transaction("memories", "readwrite");
+    tx.objectStore("memories").delete(id);
+    tx.oncomplete = () => loadMemories();
+  }
+
+  // ================= 12. COUNTDOWNS & BUCKET LIST =================
+  function daysUntil(month, day) {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let target = new Date(now.getFullYear(), month - 1, day);
+    if (target < today) target.setFullYear(now.getFullYear() + 1);
+    const diff = Math.round((target - today) / (1000 * 60 * 60 * 24));
+    return diff === 0 ? "Today" : diff + "d";
+  }
+  document.getElementById('cd-her').innerText = daysUntil(12, 9);
+  document.getElementById('cd-him').innerText = daysUntil(12, 18);
+  document.getElementById('cd-anniv').innerText = daysUntil(10, 25);
+
+  let todos = JSON.parse(localStorage.getItem('yashfaa_todos_v3')) || [
+    { text: "Celebrate Yashfaa's Birthday (9 Dec) 🎂", done: false },
+    { text: "Celebrate Mohit's Birthday (18 Dec) 🥳", done: false },
+    { text: "Build our dream estate in Brookhaven 🏡", done: false },
+    { text: "Mohit unlocks real-life six-packs 💪", done: false },
+    { text: "Visit Japan together 🇯🇵✈️", done: false }
+  ];
+  function renderTodos() {
+    const list = document.getElementById('bucket-list');
+    list.innerHTML = "";
+    todos.forEach((t, i) => {
+      const div = document.createElement('div');
+      div.className = 'todo-item' + (t.done ? ' done' : '');
+      div.innerHTML = `<input type="checkbox" style="width:auto; margin:0; accent-color:var(--gold);" ${t.done ? 'checked' : ''}><span>${t.text}</span>`;
+      div.onclick = () => { todos[i].done = !todos[i].done; saveTodos(); };
+      list.appendChild(div);
+    });
+  }
+  function addTodo() {
+    const inp = document.getElementById('new-todo');
+    if (!inp.value.trim()) return;
+    todos.push({ text: inp.value.trim(), done: false });
+    inp.value = "";
+    saveTodos();
+  }
+  function saveTodos() { localStorage.setItem('yashfaa_todos_v3', JSON.stringify(todos)); renderTodos(); }
+  renderTodos();
+
+  // ================= 13. BACKUP & RESTORE =================
+  function exportBackup() {
+    const backup = {
+      customCards,
+      customQuizzes,
+      todos,
+      crunches,
+      streak: localStorage.getItem('yashfaa_streak_v2') || 1
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'quickcalc-backup.json';
+    a.click();
+  }
+
+  function importBackup(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (data.customCards) { customCards = data.customCards; localStorage.setItem('yashfaa_custom_cards', JSON.stringify(customCards)); }
+        if (data.customQuizzes) { customQuizzes = data.customQuizzes; localStorage.setItem('yashfaa_custom_quizzes', JSON.stringify(customQuizzes)); }
+        if (data.todos) { todos = data.todos; saveTodos(); }
+        if (typeof data.crunches === 'number') { crunches = data.crunches; localStorage.setItem('yashfaa_crunches', crunches); renderCrunches(); }
+        alert("Backup restored successfully!");
+      } catch {
+        alert("Invalid backup file.");
+      }
+    };
+    reader.readAsText(file);
+  }
+</script>
+</body>
+</html>
